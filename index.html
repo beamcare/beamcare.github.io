@@ -958,7 +958,7 @@ const PIONEER_ROLES = {
   accountant: { label: 'موظف حسابات' }, cons_staff: { label: 'موظف المستهلكات' }, courier: { label: 'مندوب شحن' }, staff: { label: 'موظف' }, clinic: { label: 'عيادة (عميل)' },
 };
 /* نشاط شركة الصيانة: صيانة ومستهلكات / صيانة بس / مستهلكات بس */
-const PART_SIDE = { freon: 'c', sales: 'c', quotes: 'c', pricelists: 'c', pricetiers: 'c', contracts: 'm', devscan: 'm' };
+const PART_SIDE = { freon: 'c', sales: 'c', quotes: 'c', pricelists: 'c', pricetiers: 'c', contracts: 'm', devscan: 'm', paper: 'm' };
 const ACT_OPTS = [['both', '🔧📦', 'صيانة ومستهلكات', 'كل حاجة ظاهرة'], ['maint', '🔧', 'صيانة بس', 'المستهلكات بتختفي'], ['cons', '📦', 'مستهلكات بس', 'الصيانة بتختفي']];
 function actPickHTML(cur) {
   setTimeout(() => { const f = document.querySelector('.actpick')?.closest('form') || document.querySelector('.actpick')?.parentElement; if (f) actApplyParts(f); }, 0);
@@ -978,7 +978,11 @@ function actApplyParts(f) {
     else if (i.disabled) { i.disabled = false; i.checked = i.dataset.was !== '0'; l.classList.remove('off'); }
   });
 }
-const PIONEER_PARTS = [['freon', 'الفريون'], ['sales', 'المبيعات والمستهلكات والعروض'], ['quotes', 'عروض الأسعار'], ['pricelists', 'قوائم الأسعار وطلباتها أونلاين'], ['devscan', 'قراءة شاشة الجهاز وتحليل بيانات الجهاز'], ['pricetiers', 'أسعار خاصة لكل عميل (فئات أسعار)'], ['homelayout', 'ترتيب الشاشة الرئيسية للشركة'], ['voice', 'اكتب بصوتك (التقارير والملاحظات بالكلام)'], ['export', 'تحميل كل البيانات Excel'], ['devices', 'بيع وإيجار الأجهزة'], ['contracts', 'عقود الصيانة'], ['suppliers', 'الموردين والمشتريات'], ['finance', 'الحسابات والخزينة ورأس المال والآجل'], ['hr', 'الحضور والإجازات'], ['payroll', 'المرتبات والمكافآت'], ['staff', 'إدارة الموظفين (العهدة، الاجتماعات، التقييم، الاختبارات، الملفات)'], ['weekly', 'التقارير الدورية'], ['analytics', 'التحليلات'], ['gs', 'النسخ إلى Google Sheets']];
+// أجزاء بتبقى مقفولة لحد ما تتفتح بإيدك (مش مفتوحة تلقائي)
+const PART_OPTIN = ['paper'];
+const partOn = (mods, k) => PART_OPTIN.includes(k) ? mods?.[k] === true : mods?.[k] !== false;
+const partPut = (mods, k, on) => { if (!on) mods[k] = false; else if (PART_OPTIN.includes(k)) mods[k] = true; };
+const PIONEER_PARTS = [['freon', 'الفريون'], ['sales', 'المبيعات والمستهلكات والعروض'], ['quotes', 'عروض الأسعار'], ['pricelists', 'قوائم الأسعار وطلباتها أونلاين'], ['devscan', 'قراءة شاشة الجهاز وتحليل بيانات الجهاز'], ['pricetiers', 'أسعار خاصة لكل عميل (فئات أسعار)'], ['homelayout', 'ترتيب الشاشة الرئيسية للشركة'], ['voice', 'اكتب بصوتك (التقارير والملاحظات بالكلام)'], ['export', 'تحميل كل البيانات Excel'], ['devices', 'بيع وإيجار الأجهزة'], ['contracts', 'عقود الصيانة'], ['suppliers', 'الموردين والمشتريات'], ['finance', 'الحسابات والخزينة ورأس المال والآجل'], ['hr', 'الحضور والإجازات'], ['payroll', 'المرتبات والمكافآت'], ['staff', 'إدارة الموظفين (العهدة، الاجتماعات، التقييم، الاختبارات، الملفات)'], ['weekly', 'التقارير الدورية'], ['analytics', 'التحليلات'], ['gs', 'النسخ إلى Google Sheets'], ['paper', 'قراءة التقارير الورقية القديمة بالصور']];
 Object.assign(PRODUCTS.maint, {
   ready: true, remote: true, viewAs: false, importer: false,
   roles: PIONEER_ROLES, linkedRole: 'clinic', rolePerms: {},
@@ -1017,7 +1021,7 @@ function remoteFieldsHTML(t, P) {
     ${P.key === 'maint' ? themeFieldsHTML(t) : ''}
     ${P.key !== 'maint' ? '' : actPickHTML(t?.activity || 'both')}
     ${P.key !== 'maint' ? '' : `<div class="section-t">أجزاء النظام المفعّلة</div>`}
-    ${P.key !== 'maint' ? '' : `<div class="grid2" id="partsBox">${PIONEER_PARTS.map(([k, l]) => `<label class="chk" data-side="${PART_SIDE[k] || ''}"><input type="checkbox" name="part_${k}" ${mods[k] === false ? '' : 'checked'}> ${esc(l)}${PART_SIDE[k] ? `<span class="ptag ${PART_SIDE[k]}">${PART_SIDE[k] === 'm' ? 'صيانة' : 'مستهلكات'}</span>` : ''}</label>`).join('')}</div>`}`;
+    ${P.key !== 'maint' ? '' : `<div class="grid2" id="partsBox">${PIONEER_PARTS.map(([k, l]) => `<label class="chk" data-side="${PART_SIDE[k] || ''}"><input type="checkbox" name="part_${k}" ${partOn(mods, k) ? 'checked' : ''}> ${esc(l)}${PART_SIDE[k] ? `<span class="ptag ${PART_SIDE[k]}">${PART_SIDE[k] === 'm' ? 'صيانة' : 'مستهلكات'}</span>` : ''}</label>`).join('')}</div>`}`;
 }
 function remoteFieldsRead(f, data) {
   data.url = f.url.value.trim();
@@ -1037,8 +1041,8 @@ function remoteFieldsRead(f, data) {
   PIONEER_PARTS.forEach(([k]) => {
     if (!f['part_' + k]) return;
     // الجزء المقفول بسبب نشاط الشركة بيفضل على اختياره القديم (علشان لو رجّعت النشاط يرجع زي ما كان)
-    if (f['part_' + k].disabled) { if (f['part_' + k].dataset.was === '0') data.mods[k] = false; return; }
-    if (!f['part_' + k].checked) data.mods[k] = false;
+    if (f['part_' + k].disabled) { partPut(data.mods, k, f['part_' + k].dataset.was !== '0'); return; }
+    partPut(data.mods, k, f['part_' + k].checked);
   });
 }
 const REM = {};
@@ -2768,8 +2772,9 @@ const DEV_NAV_ICO = { mkt: 'megaphone', errors: 'alert', home: 'home', reqs: 'in
 /* ----- فريق Beam Care: يوزرات الشركة الأساسية وصلاحياتهم ----- */
 const DEV_PERMS = [['reqs', 'طلبات الاشتراك'], ['tenants', 'العيادات وشركات الصيانة (الفتح والتجديد والمستخدمون)'], ['plans', 'باقات الاشتراك والأسعار'], ['billing', 'إيرادات الاشتراكات (الأموال)'], ['looks', 'أشكال النظام'], ['mkt', 'التسويق (الصور الدعائية والعرض التقديمي)']];
 const DEV_JOBS = { manager: { l: 'مدير', p: ['reqs', 'tenants', 'plans', 'billing', 'looks', 'myco', 'mkt'] }, sales: { l: 'مبيعات', p: ['reqs', 'tenants', 'mkt'] }, support: { l: 'دعم فني', p: ['tenants', 'looks'] }, accounts: { l: 'حسابات', p: ['billing', 'reqs'] }, custom: { l: 'مخصص (تختار بنفسك)', p: [] } };
-const BC_VER = '2.17.1';
+const BC_VER = '2.18.0';
 const BC_RELEASES = [
+  ['2.18.0', '2026-12-19', ['📷 شركات الصيانة: ميزة جديدة في الباكدج «قراءة التقارير الورقية القديمة بالصور» — مقفولة لحد ما تفتحها لكل شركة']],
   ['2.17.1', '2026-12-19', ['إصلاح حفظ بيانات شركات الصيانة']],
   ['2.17.0', '2026-12-19', ['🔧📦 شركات الصيانة: «نشاط الشركة» (صيانة ومستهلكات / صيانة بس / مستهلكات بس) — الجزء المقفول بيختفي خالص من سيستم الشركة']],
   ['2.16.3', '2026-12-08', ['🎨 لوجو Beam Care الجديد في اللوحة وصفحة الاشتراك وأيقونات الأبلكيشن', 'اتشال قسم «شركتي» — اللوحة بقت لإدارة سيستمات العملاء بس']],
@@ -2913,14 +2918,16 @@ function devShell(view, content) {
 A.devHome = () => A.dev('home');
 /* ----- الإعدادات ----- */
 A.pushCfg = async () => {
-  let cur = ''; try { const d = await getDoc(doc(db, 'pub', 'push')); cur = d.exists() ? d.data().url || '' : ''; } catch (e) {}
+  let cur = '', rd = ''; try { const d = await getDoc(doc(db, 'pub', 'push')); cur = d.exists() ? d.data().url || '' : ''; rd = d.exists() ? d.data().read || '' : ''; } catch (e) {}
   openModal(`<h3>🔔 خادم الإشعارات</h3><form class="fcol" onsubmit="A.pushCfgSave(event)"><p class="meta">الصق هنا رابط خادم الإشعارات (الذي ينتهي بـ workers.dev) بعد إنشائه مرة واحدة حسب ملف الخطوات.</p>
-    <label class="f">الرابط<input name="url" dir="ltr" value="${esc(cur)}" placeholder="https://beamcare-push.xxxx.workers.dev"></label>${formActs()}</form>`);
+    <label class="f">الرابط<input name="url" dir="ltr" value="${esc(cur)}" placeholder="https://beamcare-push.xxxx.workers.dev"></label>
+    <label class="f">رابط خادم قراءة التقارير الورقية<input name="read" dir="ltr" value="${esc(rd)}" placeholder="https://beamcare-reader.xxxx.workers.dev"></label>${formActs()}</form>`);
 };
-A.pushCfgSave = async e => { e.preventDefault(); const url = e.target.url.value.trim().replace(/\/+$/, '');
+A.pushCfgSave = async e => { e.preventDefault(); const url = e.target.url.value.trim().replace(/\/+$/, ''); const read = e.target.read.value.trim().replace(/\/+$/, '');
+  if (read) { try { const r = await fetch(read, { method: 'GET' }); const j = await r.json().catch(() => ({})); if (!/reader/i.test(j.name || '')) return toast('رابط قراءة التقارير مش صح — راجع الخطوات'); if (!j.ok) return toast('خادم القراءة شغال بس المفتاح لسه مش متحط — راجع الخطوات'); } catch (er) { return toast('مش عارف أوصل لخادم القراءة'); } }
   if (url && !/^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(url) && !/^https:\/\//.test(url)) return toast('يجب أن يبدأ الرابط بـ https://');
   try { if (url) { const r = await fetch(url, { method: 'GET' }); const j = await r.json().catch(() => ({})); if (!/push/i.test(j.name || '')) return toast('هذا الرابط ليس خادم الإشعارات — راجع الخطوات'); }
-    await setDoc(doc(db, 'pub', 'push'), { url, at: serverTimestamp() }); A.closeModal(); toast('تم الحفظ ✓'); } catch (er) { toast('تعذّر الحفظ: ' + (er.code || er.message)); } };
+    await setDoc(doc(db, 'pub', 'push'), { url, read, at: serverTimestamp() }); A.closeModal(); toast('تم الحفظ ✓'); } catch (er) { toast('تعذّر الحفظ: ' + (er.code || er.message)); } };
 async function devSettings() {
   const boss = devBoss();
   if (boss) await Promise.all([loadDevMain(), loadPub().catch(() => null)]);
@@ -2975,7 +2982,7 @@ const MK_FEAT_M = { whiteLabel: 'النظام باسم شركتك ولوجوها
 const MK_CORE_M = ['طلبات الصيانة والزيارات', 'تقارير الزيارات', 'المخزن وقطع الغيار', 'العملاء والعقود', 'صلاحيات لكل موظف'];
 function mkPlansDataM() {
   const P = PRODUCTS.maint, ps = plansOf(P).slice().sort((a, b) => (a.order ?? a.price ?? 0) - (b.order ?? b.price ?? 0)).slice(0, 3);
-  const parts = p => PIONEER_PARTS.filter(([k]) => p?.mods?.[k] !== false).map(([k]) => k);
+  const parts = p => PIONEER_PARTS.filter(([k]) => partOn(p?.mods, k)).map(([k]) => k);
   return ps.map((p, i) => {
     const L = p.limits || {}, prev = ps[i - 1];
     const lim = [L.maxUsers ? (+L.maxUsers === 1 ? 'مستخدم واحد' : `${L.maxUsers} مستخدم`) : '', L.maxCustomers ? `حتى ${Number(L.maxCustomers).toLocaleString('en')} عيادة` : 'عيادات بدون حد'].filter(Boolean).join(' · ');
@@ -3572,7 +3579,7 @@ async function devPlans() {
         <div class="head"><h3 style="flex:1">${esc(P.name)}</h3><button class="btn gold sm" onclick="A.planModal('${P.key}')">+ باكدج</button></div>
         ${ps.length ? `<div class="tbl-wrap"><table><thead><tr><th>الباقة</th><th>السعر</th><th>المدة</th><th>الحدود</th><th>المميزات</th><th>الحالة</th><th></th></tr></thead><tbody>
           ${ps.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${money(p.price)}</td><td>${p.months} شهر</td><td>${planLimitsTxt(P, p.limits)}</td>
-            <td>${P.features.filter(f => p.features?.[f.key]).map(f => `<span class="chip mute">${esc(f.label)}</span>`).join(' ') || '—'}${P.key === 'maint' ? `<div class="meta" style="margin-top:4px">${(() => { const off = PIONEER_PARTS.filter(([k]) => p.mods?.[k] === false); return off.length ? 'بدون: ' + off.map(([, l]) => esc(l)).join('، ') : 'كل أجزاء النظام'; })()}</div>` : ''}</td>
+            <td>${P.features.filter(f => p.features?.[f.key]).map(f => `<span class="chip mute">${esc(f.label)}</span>`).join(' ') || '—'}${P.key === 'maint' ? `<div class="meta" style="margin-top:4px">${(() => { const off = PIONEER_PARTS.filter(([k]) => !partOn(p.mods, k)); return off.length ? 'بدون: ' + off.map(([, l]) => esc(l)).join('، ') : 'كل أجزاء النظام'; })()}</div>` : ''}</td>
             <td>${p.active === false ? '<span class="chip mute">موقوف</span>' : '<span class="chip ok">متاح</span>'}</td>
             <td style="display:flex;gap:6px"><button class="btn ghost sm" onclick="A.planModal('${P.key}','${p.id}')">تعديل</button><button class="btn ghost sm" style="color:var(--red)" onclick="A.planDel('${p.id}')">حذف</button></td></tr>`).join('')}</tbody></table></div>`
           : '<p class="meta">لا توجد باقات بعد.</p>'}
@@ -3606,7 +3613,7 @@ A.planModal = (pk, id) => {
     <div class="grid3">${P.limits.map(l => `<label class="f">${esc(l.label)}<input name="lim_${l.key}" type="number" min="${l.min}" required value="${p?.limits?.[l.key] ?? l.def}"></label>`).join('')}</div>
     <div class="section-t">المميزات</div>
     ${P.features.map(f => `<label class="chk"><input type="checkbox" name="ft_${f.key}" ${p?.features?.[f.key] ? 'checked' : ''}> ${esc(f.label)}</label>`).join('')}
-    ${pk === 'maint' ? `<div class="section-t">أجزاء النظام في الباقة</div><div class="grid2">${PIONEER_PARTS.map(([k, l]) => `<label class="chk"><input type="checkbox" name="part_${k}" ${p?.mods?.[k] === false ? '' : 'checked'}> ${esc(l)}</label>`).join('')}</div>` : ''}
+    ${pk === 'maint' ? `<div class="section-t">أجزاء النظام في الباقة</div><div class="grid2">${PIONEER_PARTS.map(([k, l]) => `<label class="chk"><input type="checkbox" name="part_${k}" ${partOn(p?.mods, k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>` : ''}
     <label class="f">مزايا تظهر للعميل في صفحة طلب الاشتراك (كل سطر ميزة — اختياري)<textarea name="desc" rows="4" placeholder="مثال:&#10;المبيعات والفواتير&#10;دعم فني عبر واتساب">${esc(p?.desc || '')}</textarea></label>
     <label class="chk"><input type="checkbox" name="act" ${p?.active === false ? '' : 'checked'}> متاحة للبيع (تظهر في صفحة طلب الاشتراك)</label>
     ${formActs()}
@@ -3622,7 +3629,7 @@ A.savePlan = async (e, pk, id) => {
     desc: f.desc.value.trim().slice(0, 1500),
     active: f.act.checked,
   };
-  if (pk === 'maint') { data.mods = {}; PIONEER_PARTS.forEach(([k]) => { if (f['part_' + k] && !f['part_' + k].checked) data.mods[k] = false; }); }
+  if (pk === 'maint') { data.mods = {}; PIONEER_PARTS.forEach(([k]) => { if (f['part_' + k]) partPut(data.mods, k, f['part_' + k].checked); }); }
   try {
     if (id) await updateDoc(doc(db, 'plans', id), data);
     else await addDoc(collection(db, 'plans'), { ...data, createdAt: serverTimestamp() });
@@ -3720,7 +3727,7 @@ A.planPick = (f, pk, amountOnly) => {
   if (!amountOnly) {
     P.limits.forEach(l => { f['lim_' + l.key].value = p.limits?.[l.key] ?? l.def; });
     P.features.forEach(x => { f['ft_' + x.key].checked = !!p.features?.[x.key]; });
-    if (pk === 'maint') PIONEER_PARTS.forEach(([k]) => { if (f['part_' + k]) f['part_' + k].checked = p.mods?.[k] !== false; });
+    if (pk === 'maint') PIONEER_PARTS.forEach(([k]) => { if (f['part_' + k]) f['part_' + k].checked = partOn(p.mods, k); });
   }
   if (f.amount && f.months) f.amount.value = Math.round((p.price || 0) * Number(f.months.value) / (p.months || 1));
 };
