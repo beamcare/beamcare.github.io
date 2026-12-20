@@ -875,6 +875,7 @@ const PRODUCTS = {
       { key: 'notifs', label: 'إشعارات زي الواتساب 🔔 (جرس جوه السيستم + إشعار موبايل لكل حدث، تذكير قبل الحجز، وتنبيهات الفلوس لصاحب العيادة)' },
       { key: 'actLog', label: 'سجل النشاط (مين عمل إيه وإمتى، بالمبلغ قبل وبعد)' },
       { key: 'shiftClose', label: 'تقفيل الشيفت في ثواني (عدّ الدرج، العجز والزيادة، تقرير لكل موظف)' },
+      { key: 'supAsk', internal: true, label: 'دخول الدعم الفني محتاج كود أو إذن من العيادة (لو مقفول: Beam Care تدخل من غير كود حسب شروط الاشتراك، وكل دخول بيتسجل عند العيادة)' },
     ],
   },
   maint: {
@@ -2772,8 +2773,9 @@ const DEV_NAV_ICO = { mkt: 'megaphone', errors: 'alert', home: 'home', reqs: 'in
 /* ----- فريق Beam Care: يوزرات الشركة الأساسية وصلاحياتهم ----- */
 const DEV_PERMS = [['reqs', 'طلبات الاشتراك'], ['tenants', 'العيادات وشركات الصيانة (الفتح والتجديد والمستخدمون)'], ['plans', 'باقات الاشتراك والأسعار'], ['billing', 'إيرادات الاشتراكات (الأموال)'], ['looks', 'أشكال النظام'], ['mkt', 'التسويق (الصور الدعائية والعرض التقديمي)']];
 const DEV_JOBS = { manager: { l: 'مدير', p: ['reqs', 'tenants', 'plans', 'billing', 'looks', 'myco', 'mkt'] }, sales: { l: 'مبيعات', p: ['reqs', 'tenants', 'mkt'] }, support: { l: 'دعم فني', p: ['tenants', 'looks'] }, accounts: { l: 'حسابات', p: ['billing', 'reqs'] }, custom: { l: 'مخصص (تختار بنفسك)', p: [] } };
-const BC_VER = '2.18.0';
+const BC_VER = '2.19.0';
 const BC_RELEASES = [
+  ['2.19.0', '2026-12-20', ['🛡️ العيادات: دخول الدعم الفني من غير كود بقى الافتراضي (حسب شروط الاشتراك وبيبان للعيادة بوضوح مع سجل كل دخول) — ولو عايز عيادة معينة تحتاج كود فعّل «دخول الدعم الفني محتاج كود» في باقتها']],
   ['2.18.0', '2026-12-19', ['📷 شركات الصيانة: ميزة جديدة في الباكدج «قراءة التقارير الورقية القديمة بالصور» — مقفولة لحد ما تفتحها لكل شركة']],
   ['2.17.1', '2026-12-19', ['إصلاح حفظ بيانات شركات الصيانة']],
   ['2.17.0', '2026-12-19', ['🔧📦 شركات الصيانة: «نشاط الشركة» (صيانة ومستهلكات / صيانة بس / مستهلكات بس) — الجزء المقفول بيختفي خالص من سيستم الشركة']],
@@ -3015,7 +3017,7 @@ function mkPlansData() {
     const L = p.limits || {}, prev = ps[i - 1];
     const lim = [L.maxBranches ? n(+L.maxBranches, 'فرع واحد', 'فرعين', 'فروع', 'فرع') : '', L.maxUsers ? (+L.maxUsers === 1 ? 'مستخدم واحد' : `${L.maxUsers} مستخدم`) : '', L.maxClients ? `حتى ${Number(L.maxClients).toLocaleString('en')} عميل` : 'عملاء بدون حد'].filter(Boolean).join(' · ');
     const has = k => !!p.features?.[k], had = k => !!prev?.features?.[k];
-    const fe = P.features.filter(f => has(f.key) && !had(f.key)).map(f => MK_FEAT[f.key] || f.label);
+    const fe = P.features.filter(f => !f.internal && has(f.key) && !had(f.key)).map(f => MK_FEAT[f.key] || f.label);
     const feats = (i === 0 ? [...MK_CORE.slice(0, Math.max(2, 6 - fe.length)), ...fe] : fe).slice(0, 6);
     return { name: p.name, price: Number(p.price) || 0, per: p.months ? (Number(p.months) === 1 ? 'شهريًا' : `كل ${reqMonths(p.months)}`) : '', lim, lead: i === 0 ? 'أساسيات إدارة العيادة:' : `كل مزايا «${prev.name}»، وكمان:`, feats: feats.length ? feats : ['كل المزايا الأساسية'], hot: i === 1 };
   });
@@ -4299,7 +4301,7 @@ A.viewAs = async id => {
   if (u.role === 'client' && !u.clientId) return toast('حساب هذا العميل غير مرتبط بملف');
   if (P.key === 'clinic') {
     const g = await supEnsure(S.dc.id);
-    if (!(Number(g.until) > Date.now())) return A.supAsk(id);
+    if (featOn(S.dc, { key: 'supAsk' }) && !(Number(g.until) > Date.now())) return A.supAsk(id);
     S.supSess = Math.random().toString(36).slice(2, 10);
     const L = [...(g.log || []), { sess: S.supSess, at: Date.now(), last: Date.now(), by: 'Beam Care', seen: [] }].slice(-30);
     await setDoc(doc(db, 'clinics', S.dc.id, 'cfg', 'main'), { support: { log: L } }, { merge: true }).catch(() => {});
@@ -7826,11 +7828,18 @@ const SUP_PAGES = [['home', 'الرئيسية', ['home']], ['clients', 'العم
   ['money', 'الفلوس: الحسابات والتقارير', ['payments', 'reports']], ['inventory', 'المخزن والموردين', ['inventory']], ['staff', 'الموظفين والحضور والطلبات', ['staff', 'attend', 'approvals', 'team', 'me']], ['devices', 'الأجهزة', ['devices']], ['settings', 'إعدادات العيادة', ['csettings']]];
 const SUP_DUR = [[0.25, '١٥ دقيقة'], [1, 'ساعة'], [3, '٣ ساعات'], [24, 'يوم']];
 const supGrp = view => (SUP_PAGES.find(p => p[2].includes(view)) || [view])[0];
-const supNow = () => { const g = S.cfg?.support || {}; return Number(g.until) > Date.now() ? g : null; };
+// «دخول الدعم من غير كود» (الافتراضي): بيتحدد من لوحة Beam Care لكل عيادة، وبيبان للعيادة بوضوح
+const supAlways = () => !feat('supAsk');
+const supNow = () => { const g = S.cfg?.support || {}; if (supAlways()) return { ...g, pages: SUP_PAGES.map(p => p[0]), always: true }; return Number(g.until) > Date.now() ? g : null; };
 const supDurTxt = h => (SUP_DUR.find(x => x[0] === Number(h)) || [0, `${Number(h).toLocaleString('ar-EG')} ساعة`])[1];
 // كارت صاحب العيادة (في «حسابي»)
 function supCardHTML() {
   if (!isOwner() || S.viewAs) return '';
+  if (supAlways()) { const g0 = S.cfg?.support || {}, log0 = (g0.log || []).slice(-8).reverse();
+    return `<div class="card fcol" id="supCard"><div class="head"><h3 style="flex:1">🛡️ دخول Beam Care للدعم الفني</h3><span class="chip ok">مفعّل حسب الاشتراك</span></div>
+    <p class="meta">حسب شروط اشتراكك، فريق الدعم الفني في Beam Care يقدر يدخل سيستم عيادتك من غير كود، علشان يحل أي مشكلة أو يساعدك بسرعة. كل دخول بيتسجل هنا: إمتى، وقعد قد إيه، وفتح أنهي صفحات. لو عندك أي سؤال عن الشرط ده كلّم Beam Care.</p>
+    ${log0.length ? `<details><summary class="meta" style="cursor:pointer">سجل دخول Beam Care (${(g0.log || []).length.toLocaleString('ar-EG')})</summary><div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>إمتى</th><th>مين</th><th>قعد</th><th>فتح</th></tr></thead><tbody>${log0.map(x => `<tr><td>${new Date(Number(x.at)).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td><td>${esc(x.by || 'Beam Care')}</td><td>${Math.max(1, Math.round((Number(x.last || x.at) - Number(x.at)) / 6e4)).toLocaleString('ar-EG')} د</td><td>${(x.seen || []).map(k => esc((SUP_PAGES.find(p => p[0] === k) || [k, k])[1])).join('، ') || '—'}</td></tr>`).join('')}</tbody></table></div></details>` : '<div class="meta">لسه محدش من Beam Care دخل.</div>'}
+  </div>`; }
   const g = S.cfg?.support || {}, now = Date.now(), act = Number(g.until) > now, code = Number(g.codeExp) > now && S.supCode?.code && S.supCode.exp > now ? S.supCode.code : '';
   const bkOff = g.backup === false;
   const pages = g.pages || SUP_PAGES.map(p => p[0]).filter(k => k !== 'money');
@@ -7867,7 +7876,9 @@ A.supBk = async on => { if (!on && !confirm('قفل كامل: Beam Care مش ه�
   try { await setDoc(cdoc('cfg', 'main'), { support: { backup: !!on } }, { merge: true }); await loadCfg(true); toast(on ? 'النسخة الاحتياطية رجعت تشتغل ✓' : 'اتفعّل القفل الكامل 🔒'); A.go('me'); } catch (er) { toast('تعذّر: ' + (er.code || er.message)); } };
 A.supStop = async () => { try { await setDoc(cdoc('cfg', 'main'), { support: { until: 0, code: '', codeExp: 0 } }, { merge: true }); await loadCfg(true); toast('اتقفل الدخول 🔒'); A.go(S.curView === 'home' ? 'home' : 'me'); } catch (er) { toast('تعذّر: ' + (er.code || er.message)); } };
 // تنبيه صاحب العيادة في الرئيسية لو Beam Care داخلة
-const supHomeNote = () => { const g = isOwner() && !S.viewAs ? supNow() : null; return g ? `<div class="notice warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">🛡️ Beam Care مسموحلها تدخل للدعم لحد ${new Date(Number(g.until)).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</span><button class="btn sm" onclick="A.go('me')">التفاصيل</button><button class="btn ghost sm" onclick="A.supStop()">🔒 اقفل</button></div>` : ''; };
+const supHomeNote = () => { if (isOwner() && !S.viewAs && supAlways()) return S.cfg?.support?.ackAlways ? '' : `<div class="notice info" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">🛡️ <b>تحديث في شروط الدعم الفني:</b> فريق Beam Care بقى يقدر يدخل سيستم عيادتك للدعم من غير كود، حسب شروط اشتراكك. كل دخول بيتسجل عندك في «حسابي».</span><button class="btn sm" onclick="A.go('me')">التفاصيل</button><button class="btn ghost sm" onclick="A.supAck()">تمام، فهمت</button></div>`;
+  const g = isOwner() && !S.viewAs ? supNow() : null; return g ? `<div class="notice warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">🛡️ Beam Care مسموحلها تدخل للدعم لحد ${new Date(Number(g.until)).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</span><button class="btn sm" onclick="A.go('me')">التفاصيل</button><button class="btn ghost sm" onclick="A.supStop()">🔒 اقفل</button></div>` : ''; };
+A.supAck = async () => { try { await setDoc(cdoc('cfg', 'main'), { support: { ackAlways: Date.now() } }, { merge: true }); await loadCfg(true); } catch (e) {} A.go('home'); };
 // جوه «ادخل بصفته»: كل صفحة بتتأكد من الإذن، وبتتسجل
 async function supGate(view) {
   if (!S.viewAs || S.viewAs.product !== 'clinic') return false;
